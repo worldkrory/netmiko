@@ -1,0 +1,205 @@
+! R-MANIZALES (Router/Firewall, customer gateway VPN). Packet Tracer: antes habilitar securityk9 (ver guia)
+! Pegar en modo configuracion global: enable / configure terminal
+!
+ip routing
+ipv6 unicast-routing
+service password-encryption
+no ip http server
+no ip http secure-server
+logging host 10.18.102
+ntp server 10.18.100
+! --- VPN IPsec hacia la VPC ---
+crypto isakmp policy 10
+encryption aes 256
+authentication pre-share
+group 5
+hash sha
+exit
+crypto isakmp key CAMBIAR-CLAVE-VPN address 200.24.16.14
+crypto ipsec transform-set TS-AWS esp-aes 256 esp-sha-hmac
+ip access-list extended VPN-TRAFICO
+permit ip 10.18.0 0.0.0.255 10.181.0 0.0.0.127
+exit
+crypto map CM-AWS 10 ipsec-isakmp
+set peer 200.24.16.14
+set transform-set TS-AWS
+match address VPN-TRAFICO
+exit
+interface GigabitEthernet0/0
+description WAN hacia ISP-1
+ip address 200.24.16.2 255.255.255.252
+ipv6 address 2026:CAFE:0:1C::1/127
+ip nat outside
+crypto map CM-AWS
+no shutdown
+interface GigabitEthernet0/1
+description Troncal hacia SW-MANIZALES
+no shutdown
+interface GigabitEthernet0/1.10
+description ADMIN - VLAN 10
+encapsulation dot1Q 10
+ip address 10.18.65 255.255.255.240
+ipv6 address 2026:CAFE:0:0::1/64
+ip nat inside
+interface GigabitEthernet0/1.20
+description VENTAS - VLAN 20
+encapsulation dot1Q 20
+ip address 10.18.49 255.255.255.240
+ipv6 address 2026:CAFE:0:1::1/64
+ip nat inside
+interface GigabitEthernet0/1.30
+description OPERACION - VLAN 30
+encapsulation dot1Q 30
+ip address 10.18.33 255.255.255.240
+ipv6 address 2026:CAFE:0:2::1/64
+ip nat inside
+interface GigabitEthernet0/1.40
+description TI - VLAN 40
+encapsulation dot1Q 40
+ip address 10.18.97 255.255.255.248
+ipv6 address 2026:CAFE:0:3::1/64
+ip nat inside
+interface GigabitEthernet0/1.50
+description DMZ - VLAN 50
+encapsulation dot1Q 50
+ip address 10.18.105 255.255.255.248
+ipv6 address 2026:CAFE:0:4::1/64
+ip nat inside
+interface GigabitEthernet0/1.60
+description CAMARAS - VLAN 60
+encapsulation dot1Q 60
+ip address 10.18.81 255.255.255.240
+ipv6 address 2026:CAFE:0:5::1/64
+ip nat inside
+interface GigabitEthernet0/1.70
+description INVITADOS - VLAN 70
+encapsulation dot1Q 70
+ip address 10.18.1 255.255.255.224
+ipv6 address 2026:CAFE:0:6::1/64
+ip nat inside
+interface GigabitEthernet0/1.99
+description GESTION - VLAN 99
+encapsulation dot1Q 99
+ip address 10.18.113 255.255.255.248
+ipv6 address 2026:CAFE:0:7::1/64
+ip nat inside
+ip dhcp excluded-address 10.18.65 10.18.66
+ip dhcp pool ADMIN-10
+network 10.18.64 255.255.255.240
+default-router 10.18.65
+dns-server 10.18.100
+ip dhcp excluded-address 10.18.49 10.18.51
+ip dhcp pool VENTAS-20
+network 10.18.48 255.255.255.240
+default-router 10.18.49
+dns-server 10.18.100
+ip dhcp excluded-address 10.18.33 10.18.35
+ip dhcp pool OPERACION-30
+network 10.18.32 255.255.255.240
+default-router 10.18.33
+dns-server 10.18.100
+ip dhcp excluded-address 10.18.1
+ip dhcp pool INVITADOS-70
+network 10.18.0 255.255.255.224
+default-router 10.18.1
+dns-server 10.18.100
+ip access-list extended NAT-LIST
+deny ip 10.18.0 0.0.0.255 10.18.0 0.0.0.255
+deny ip 10.18.0 0.0.0.255 10.181.0 0.0.0.127
+permit ip 10.18.0 0.0.0.127 any
+ip nat inside source list NAT-LIST interface GigabitEthernet0/0 overload
+ip nat inside source static 10.18.106 200.24.16.17
+ip route 0.0.0.0 0.0.0.0 200.24.16.1
+ipv6 route ::/0 2026:CAFE:0:1C::
+ip access-list extended WAN-IN
+permit tcp any host 200.24.16.17 eq 80
+permit tcp any host 200.24.16.17 eq 443
+permit esp host 200.24.16.14 host 200.24.16.2
+permit udp host 200.24.16.14 host 200.24.16.2 eq isakmp
+permit tcp 10.18.128 0.0.0.127 host 10.18.98 eq 443
+permit udp 10.18.128 0.0.0.127 host 10.18.100 eq 53
+permit udp 10.18.128 0.0.0.127 host 10.18.100 eq 123
+permit udp 10.18.128 0.0.0.127 host 10.18.102 eq 514
+permit icmp 10.18.128 0.0.0.127 10.18.0 0.0.0.127
+permit tcp any any established
+permit icmp any any echo-reply
+permit icmp any any unreachable
+deny ip 172.16.0.0 0.15.255.255 any log
+deny ip 192.168.0.0 0.0.255.255 any log
+deny ip 127.0.0.0 0.255.255.255 any log
+deny ip any any log
+interface GigabitEthernet0/0
+ip access-group WAN-IN in
+ip access-list extended DMZ-IN
+permit tcp host 10.18.107 host 10.18.98 eq 443
+deny ip 10.18.104 0.0.0.7 10.18.0 0.0.0.255 log
+permit ip 10.18.104 0.0.0.7 any
+interface GigabitEthernet0/1.50
+ip access-group DMZ-IN in
+ip access-list extended GUEST-IN
+permit udp any eq bootpc any eq bootps
+deny ip 10.18.0 0.0.0.31 10.0.0.0 0.255.255.255 log
+deny ip 10.18.0 0.0.0.31 172.16.0.0 0.15.255.255 log
+deny ip 10.18.0 0.0.0.31 192.168.0.0 0.0.255.255 log
+permit udp any any eq 53
+permit tcp any any eq 80
+permit tcp any any eq 443
+deny ip any any log
+interface GigabitEthernet0/1.70
+ip access-group GUEST-IN in
+ip access-list extended CAM-IN
+permit ip 10.18.80 0.0.0.15 10.18.80 0.0.0.15
+deny ip any any log
+interface GigabitEthernet0/1.60
+ip access-group CAM-IN in
+ip access-list extended VENTAS-IN
+permit tcp 10.18.48 0.0.0.15 host 10.18.98 eq 443
+permit udp 10.18.48 0.0.0.15 host 10.18.100 eq 53
+permit udp 10.18.48 0.0.0.15 host 10.18.100 eq 123
+permit icmp 10.18.48 0.0.0.15 any
+deny ip 10.18.48 0.0.0.15 10.18.96 0.0.0.7 log
+deny ip 10.18.48 0.0.0.15 10.18.80 0.0.0.15 log
+deny ip 10.18.48 0.0.0.15 10.18.0 0.0.0.31 log
+permit ip 10.18.48 0.0.0.15 any
+interface GigabitEthernet0/1.20
+ip access-group VENTAS-IN in
+ipv6 access-list WAN-IN6
+permit tcp any host 2026:CAFE:0:4::2 eq 80
+permit tcp any host 2026:CAFE:0:4::2 eq 443
+permit tcp 2026:CAFE:0:8::/61 host 2026:CAFE:0:3::2 eq 443
+permit tcp 2026:CAFE:0:10::/61 host 2026:CAFE:0:3::2 eq 443
+permit tcp any any established
+permit icmp any any echo-reply
+permit icmp any any packet-too-big
+permit icmp any any nd-ns
+permit icmp any any nd-na
+deny ipv6 any any log
+interface GigabitEthernet0/0
+ipv6 traffic-filter WAN-IN6 in
+ipv6 access-list GUEST-IN6
+permit icmp any any nd-ns
+permit icmp any any nd-na
+deny ipv6 any 2026:CAFE::/59 log
+permit ipv6 any any
+interface GigabitEthernet0/1.70
+ipv6 traffic-filter GUEST-IN6 in
+ipv6 access-list DMZ-IN6
+permit icmp any any nd-ns
+permit icmp any any nd-na
+deny ipv6 2026:CAFE:0:4::/64 2026:CAFE::/59 log
+permit ipv6 any any
+interface GigabitEthernet0/1.50
+ipv6 traffic-filter DMZ-IN6 in
+ip access-list standard MGMT-ACL
+permit 10.18.96 0.0.0.7
+permit 10.18.112 0.0.0.7
+deny any log
+line vty 0 4
+transport input ssh
+login local
+access-class MGMT-ACL in
+exec-timeout 5 0
+exit
+hostname R-MANIZALES
+end
+write memory

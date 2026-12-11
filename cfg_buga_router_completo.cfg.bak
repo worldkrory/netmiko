@@ -1,0 +1,132 @@
+ip routing
+ipv6 unicast-routing
+service password-encryption
+no ip http server
+no ip http secure-server
+logging host 10.10.0.102
+ntp server 10.10.0.100
+interface GigabitEthernet0/0
+description WAN hacia el ISP
+ip address 198.51.100.6 255.255.255.252
+ipv6 address 2026:CAFE:0:1D::1/127
+ip nat outside
+no shutdown
+interface GigabitEthernet0/1
+description Troncal hacia SW (router-on-a-stick)
+no shutdown
+interface GigabitEthernet0/1.10
+description ADMIN - VLAN 10
+encapsulation dot1Q 10
+ip address 10.10.0.169 255.255.255.248
+ipv6 address 2026:CAFE:0:8::1/64
+ip nat inside
+interface GigabitEthernet0/1.20
+description VENTAS - VLAN 20
+encapsulation dot1Q 20
+ip address 10.10.0.161 255.255.255.248
+ipv6 address 2026:CAFE:0:9::1/64
+ip nat inside
+interface GigabitEthernet0/1.30
+description BODEGA - VLAN 30
+encapsulation dot1Q 30
+ip address 10.10.0.145 255.255.255.240
+ipv6 address 2026:CAFE:0:A::1/64
+ip nat inside
+interface GigabitEthernet0/1.60
+description CAMARAS - VLAN 60
+encapsulation dot1Q 60
+ip address 10.10.0.177 255.255.255.248
+ipv6 address 2026:CAFE:0:B::1/64
+ip nat inside
+interface GigabitEthernet0/1.70
+description INVITADOS - VLAN 70
+encapsulation dot1Q 70
+ip address 10.10.0.129 255.255.255.240
+ipv6 address 2026:CAFE:0:C::1/64
+ip nat inside
+interface GigabitEthernet0/1.99
+description GESTION - VLAN 99
+encapsulation dot1Q 99
+ip address 10.10.0.185 255.255.255.248
+ipv6 address 2026:CAFE:0:D::1/64
+ip nat inside
+ip dhcp excluded-address 10.10.0.169 10.10.0.170
+ip dhcp pool ADMIN-10
+network 10.10.0.168 255.255.255.248
+default-router 10.10.0.169
+dns-server 10.10.0.100
+ip dhcp excluded-address 10.10.0.161 10.10.0.163
+ip dhcp pool VENTAS-20
+network 10.10.0.160 255.255.255.248
+default-router 10.10.0.161
+dns-server 10.10.0.100
+ip dhcp excluded-address 10.10.0.145 10.10.0.147
+ip dhcp pool BODEGA-30
+network 10.10.0.144 255.255.255.240
+default-router 10.10.0.145
+dns-server 10.10.0.100
+ip dhcp excluded-address 10.10.0.129
+ip dhcp pool INVITADOS-70
+network 10.10.0.128 255.255.255.240
+default-router 10.10.0.129
+dns-server 10.10.0.100
+ip access-list extended BUGA-GUEST-IN
+permit udp any eq bootpc any eq bootps
+deny ip 10.10.0.128 0.0.0.15 10.0.0.0 0.255.255.255 log
+deny ip 10.10.0.128 0.0.0.15 172.16.0.0 0.15.255.255 log
+deny ip 10.10.0.128 0.0.0.15 192.168.0.0 0.0.255.255 log
+permit udp any any eq 53
+permit tcp any any eq 80
+permit tcp any any eq 443
+deny ip any any log
+interface GigabitEthernet0/1.70
+ip access-group BUGA-GUEST-IN in
+ip access-list extended BUGA-CAM-IN
+permit ip 10.10.0.176 0.0.0.7 10.10.0.176 0.0.0.7
+permit ip 10.10.0.176 0.0.0.7 host 10.10.0.82
+deny ip any any log
+interface GigabitEthernet0/1.60
+ip access-group BUGA-CAM-IN in
+ipv6 access-list BUGA-GUEST-IN6
+permit icmp any any nd-ns
+permit icmp any any nd-na
+deny ipv6 any 2026:CAFE::/59 log
+permit ipv6 any any
+interface GigabitEthernet0/1.70
+ipv6 traffic-filter BUGA-GUEST-IN6 in
+ip access-list extended NAT-LIST
+deny ip 10.10.0.0 0.0.0.255 10.10.0.0 0.0.0.255
+permit ip 10.10.0.128 0.0.0.63 any
+ip nat inside source list NAT-LIST interface GigabitEthernet0/0 overload
+ip route 0.0.0.0 0.0.0.0 198.51.100.5
+ipv6 route ::/0 2026:CAFE:0:1D::
+ip access-list extended BUGA-WAN-IN
+permit ip 10.10.0.96 0.0.0.7 10.10.0.128 0.0.0.63
+permit tcp any any established
+permit icmp any any echo-reply
+permit icmp any any unreachable
+deny ip 172.16.0.0 0.15.255.255 any log
+deny ip 192.168.0.0 0.0.255.255 any log
+deny ip 127.0.0.0 0.255.255.255 any log
+deny ip any any log
+interface GigabitEthernet0/0
+ip access-group BUGA-WAN-IN in
+ipv6 access-list BUGA-WAN-IN6
+permit tcp any any established
+permit icmp any any echo-reply
+permit icmp any any packet-too-big
+permit icmp any any nd-ns
+permit icmp any any nd-na
+deny ipv6 any any log
+interface GigabitEthernet0/0
+ipv6 traffic-filter BUGA-WAN-IN6 in
+ip access-list standard MGMT-ACL
+permit 10.10.0.96 0.0.0.7
+permit 10.10.0.184 0.0.0.7
+deny any log
+line vty 0 4
+transport input ssh
+login local
+access-class MGMT-ACL in
+exec-timeout 5 0
+hostname R-BUGA

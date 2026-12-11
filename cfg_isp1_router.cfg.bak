@@ -1,0 +1,35 @@
+! ISP-1 (simula al proveedor). Conecta Manizales, Buga y ISP-2
+! Pegar en modo configuracion global: enable / configure terminal
+!
+hostname ISP-1
+ip routing
+ipv6 unicast-routing
+interface GigabitEthernet0/0
+description Enlace Manizales
+ip address 200.24.16.1 255.255.255.252
+ipv6 address 2026:CAFE:0:1C::/127
+no shutdown
+interface GigabitEthernet0/1
+description Enlace Buga
+ip address 200.24.16.5 255.255.255.252
+ipv6 address 2026:CAFE:0:1D::/127
+no shutdown
+interface GigabitEthernet0/2
+description Backbone hacia ISP-2
+ip address 200.24.17.1 255.255.255.252
+ipv6 address 2001:DB8:FFFF::1/126
+no shutdown
+ip route 10.18.0 255.255.255.128 200.24.16.2
+ip route 10.18.128 255.255.255.192 200.24.16.6
+ip route 200.24.16.16 255.255.255.252 200.24.16.2
+ip route 10.18.192 255.255.255.192 200.24.17.2
+ip route 200.24.16.8 255.255.255.252 200.24.17.2
+ip route 200.24.16.12 255.255.255.252 200.24.17.2
+ipv6 route 2026:CAFE:0:0::/61 2026:CAFE:0:1C::1
+ipv6 route 2026:CAFE:0:8::/61 2026:CAFE:0:1D::1
+ipv6 route 2026:CAFE:0:10::/61 2001:DB8:FFFF::2
+ipv6 route 2026:CAFE:0:18::/62 2001:DB8:FFFF::2
+ipv6 route 2026:CAFE:0:1E::/127 2001:DB8:FFFF::2
+ipv6 route 2026:CAFE:0:1F::/127 2001:DB8:FFFF::2
+end
+write memory
